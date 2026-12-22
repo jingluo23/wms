@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jingluo.wms.mapper.wms.GoodsCategoryMapper">
+
+    <resultMap id="GoodsCategoryResult" type="com.jingluo.wms.domain.GoodsCategory">
+        <id property="categoryId" column="category_id"/>
+        <result property="parentId" column="parent_id"/>
+        <result property="categoryName" column="category_name"/>
+        <result property="sort" column="sort"/>
+        <result property="createTime" column="create_time"/>
+        <result property="remark" column="remark"/>
+    </resultMap>
+
+    <!--查询商品分类列表(平铺全量数据, 不分页, 因为分类数据量小, 前端树展示)-->
+    <select id="selectCategoryList" resultMap="GoodsCategoryResult">
+        select
+            category_id,
+            parent_id,
+            category_name,
+            sort,
+            create_time,
+            remark
+        from
+            goods_category
+        <where>
+            <if test="category.categoryName != null and category.categoryName != ''">
+                and category_name like concat('%', #{category.categoryName} ,'%')
+            </if>
+        </where>
+        order by
+            sort asc
+    </select>
+
+
+</mapper>

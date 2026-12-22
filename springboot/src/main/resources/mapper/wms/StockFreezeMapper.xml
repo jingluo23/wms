@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jingluo.wms.mapper.wms.StockFreezeMapper">
+
+    <resultMap id="StockFreezeResult" type="com.jingluo.wms.domain.StockFreeze">
+        <id property="freezeId" column="freeze_id"/>
+        <result property="freezeNo" column="freeze_no"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="locationId" column="location_id"/>
+        <result property="goodsId" column="goods_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="qty" column="qty"/>
+        <result property="unfreezeQty" column="unfreeze_qty"/>
+        <result property="freezeType" column="freeze_type"/>
+        <result property="reason" column="reason"/>
+        <result property="status" column="status"/>
+        <result property="unfreezeBy" column="unfreeze_by"/>
+        <result property="unfreezeTime" column="unfreeze_time"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="remark" column="remark"/>
+        <!--联表带出的展示字段-->
+        <result property="warehouseName" column="warehouse_name"/>
+        <result property="locationCode" column="location_code"/>
+        <result property="goodsCode" column="goods_code"/>
+        <result property="goodsName" column="goods_name"/>
+    </resultMap>
+
+    <!--冻结记录查询公共片段-->
+    <sql id="selectStockFreezeVo">
+        select sf.freeze_id, sf.freeze_no, sf.warehouse_id, sf.location_id, sf.goods_id, sf.batch_no,
+               sf.qty, sf.unfreeze_qty, sf.freeze_type, sf.reason, sf.status,
+               sf.unfreeze_by, sf.unfreeze_time, sf.create_by, sf.create_time, sf.remark,
+               w.warehouse_name,
+               l.location_code,
+               g.goods_code, g.goods_name
+        from stock_freeze sf
+        left join warehouse w on sf.warehouse_id = w.warehouse_id
+        left join location l on sf.location_id = l.location_id
+        left join goods g on sf.goods_id = g.goods_id
+    </sql>
+
+    <!--分页查询冻结记录列表(联表带出仓库名称、库位编码、商品编码名称)-->
+    <select id="selectStockFreezeList" resultMap="StockFreezeResult">
+        <include refid="selectStockFreezeVo"/>
+        <where>
+            <if test="stockFreeze.freezeNo != null and stockFreeze.freezeNo != ''">
+                and sf.freeze_no like concat('%', #{stockFreeze.freezeNo} ,'%')
+            </if>
+            <if test="stockFreeze.status != null">
+                and sf.status = #{stockFreeze.status}
+            </if>
+            <if test="stockFreeze.warehouseId != null">
+                and sf.warehouse_id = #{stockFreeze.warehouseId}
+            </if>
+            <if test="stockFreeze.goodsKeyword != null and stockFreeze.goodsKeyword != ''">
+                and (g.goods_code like concat('%', #{stockFreeze.goodsKeyword} ,'%')
+                or g.goods_name like concat('%', #{stockFreeze.goodsKeyword} ,'%'))
+            </if>
+            <!--XML 里 < > 必须转义, 拼接当天 00:00:00 / 23:59:59 实现按日包含边界-->
+            <if test="stockFreeze.beginTime != null and stockFreeze.beginTime != ''">
+                and sf.create_time &gt;= concat(#{stockFreeze.beginTime}, ' 00:00:00')
+            </if>
+            <if test="stockFreeze.endTime != null and stockFreeze.endTime != ''">
+                and sf.create_time &lt;= concat(#{stockFreeze.endTime}, ' 23:59:59')
+            </if>
+        </where>
+        order by sf.freeze_id desc
+    </select>
+
+    <!--根据冻结单ID查询冻结记录(联表带出名称编码, 详情与解冻报错文案用)-->
+    <select id="selectStockFreezeByFreezeId" resultMap="StockFreezeResult">
+        <include refid="selectStockFreezeVo"/>
+        where sf.freeze_id = #{freezeId}
+    </select>
+
+    <!--查询单号前缀下的最大单号（单号生成用: 当天最大流水的完整单号, Service 解析尾号+1）-->
+    <select id="selectStockFreezeMaxNo" resultType="java.lang.String">
+        select max(freeze_no) from stock_freeze where freeze_no like concat(#{prefix}, '%')
+    </select>
+
+</mapper>

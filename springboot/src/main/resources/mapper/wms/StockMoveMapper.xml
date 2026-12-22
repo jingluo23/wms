@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jingluo.wms.mapper.wms.StockMoveMapper">
+
+    <resultMap id="StockMoveResult" type="com.jingluo.wms.domain.StockMove">
+        <id property="moveId" column="move_id"/>
+        <result property="moveNo" column="move_no"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="goodsId" column="goods_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="fromLocationId" column="from_location_id"/>
+        <result property="toLocationId" column="to_location_id"/>
+        <result property="qty" column="qty"/>
+        <result property="status" column="status"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="remark" column="remark"/>
+        <!--联表带出的展示字段(location 需 join 两次, 源/目标各一次)-->
+        <result property="warehouseName" column="warehouse_name"/>
+        <result property="goodsCode" column="goods_code"/>
+        <result property="goodsName" column="goods_name"/>
+        <result property="fromLocationCode" column="from_location_code"/>
+        <result property="toLocationCode" column="to_location_code"/>
+    </resultMap>
+
+    <!--移库单公共查询片段-->
+    <sql id="selectStockMoveVo">
+        select sm.move_id, sm.move_no, sm.warehouse_id, sm.goods_id, sm.batch_no,sm.from_location_id,
+               sm.to_location_id, sm.qty, sm.status, sm.create_by, sm.create_time, sm.remark,
+               w.warehouse_name,
+               g.goods_code, g.goods_name,
+               fl.location_code as from_location_code,
+               tl.location_code as to_location_code
+        from stock_move sm
+        left join warehouse w on sm.warehouse_id = w.warehouse_id
+        left join goods g on sm.goods_id = g.goods_id
+        left join location fl on sm.from_location_id = fl.location_id
+        left join location tl on sm.to_location_id = tl.location_id
+    </sql>
+
+    <!--分页查询移库单列表(联表带出仓库名称、商品编码名称与源/目标库位编码)-->
+    <select id="selectStockMoveList" resultMap="StockMoveResult">
+        <include refid="selectStockMoveVo"/>
+        <where>
+            <if test="stockMove.moveNo != null and stockMove.moveNo != ''">
+                and sm.move_no like concat('%', #{stockMove.moveNo} ,'%')
+            </if>
+            <if test="stockMove.status != null">
+                and sm.status = #{stockMove.status}
+            </if>
+            <if test="stockMove.warehouseId != null">
+                and sm.warehouse_id = #{stockMove.warehouseId}
+            </if>
+            <if test="stockMove.goodsKeyword != null and stockMove.goodsKeyword != ''">
+                and (g.goods_code like concat('%', #{stockMove.goodsKeyword} ,'%')
+                or g.goods_name like concat('%', #{stockMove.goodsKeyword} ,'%'))
+            </if>
+            <!--XML 里 < > 必须转义, 拼接当天 00:00:00 / 23:59:59 实现按日包含边界-->
+            <if test="stockMove.beginTime != null and stockMove.beginTime != ''">
+                and sm.create_time &gt;= concat(#{stockMove.beginTime}, ' 00:00:00')
+            </if>
+            <if test="stockMove.endTime != null and stockMove.endTime != ''">
+                and sm.create_time &lt;= concat(#{stockMove.endTime}, ' 23:59:59')
+            </if>
+        </where>
+        order by sm.move_id desc
+    </select>
+
+    <!--根据移库单ID查询移库单(联表带出名称编码, 详情与执行报错文案用)-->
+    <select id="selectStockMoveByMoveId" resultMap="StockMoveResult">
+        <include refid="selectStockMoveVo"/>
+        where sm.move_id = #{moveId}
+    </select>
+
+    <!--查询单号前缀下的最大单号(单号生成用: YK+日期+4位流水, 取当天最大流水+1)-->
+    <select id="selectStockMoveMaxNo" resultType="java.lang.String">
+        select max(move_no) from stock_move where move_no like concat(#{prefix}, '%')
+    </select>
+
+</mapper>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jingluo.wms.mapper.wms.SupplierMapper">
+
+    <resultMap id="SupplierResult" type="com.jingluo.wms.domain.Supplier">
+        <id property="supplierId" column="supplier_id"/>
+        <result property="supplierCode" column="supplier_code"/>
+        <result property="supplierName" column="supplier_name"/>
+        <result property="contact" column="contact"/>
+        <result property="phone" column="phone"/>
+        <result property="address" column="address"/>
+        <result property="status" column="status"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="remark" column="remark"/>
+    </resultMap>
+
+    <!--分页查询供应商列表-->
+    <select id="selectSupplierList" resultMap="SupplierResult">
+        select supplier_id, supplier_code, supplier_name, contact, phone, address,
+               status, create_by, create_time, update_by, update_time, remark
+        from supplier
+        <where>
+            <if test="supplier.supplierCode != null and supplier.supplierCode != ''">
+                and supplier_code like concat('%', #{supplier.supplierCode},'%')
+            </if>
+            <if test="supplier.supplierName != null and supplier.supplierName != ''">
+                and supplier_name like concat('%', #{supplier.supplierName},'%')
+            </if>
+            <if test="supplier.contact != null and supplier.contact != ''">
+                and contact like concat('%', #{supplier.contact},'%')
+            </if>
+            <if test="supplier.phone != null and supplier.phone != ''">
+                and phone like concat('%', #{supplier.phone},'%')
+            </if>
+            <if test="supplier.status != null">
+                and status = #{supplier.status}
+            </if>
+        </where>
+        order by supplier_id desc
+    </select>
+
+
+</mapper>

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jingluo.wms.mapper.wms.StockOutMapper">
+
+    <resultMap id="StockOutResult" type="com.jingluo.wms.domain.StockOut">
+        <id property="stockOutId" column="stock_out_id"/>
+        <result property="stockOutNo" column="stock_out_no"/>
+        <result property="outType" column="out_type"/>
+        <result property="customerId" column="customer_id"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="totalQty" column="total_qty"/>
+        <result property="status" column="status"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="remark" column="remark"/>
+        <!--联表带出的展示字段-->
+        <result property="warehouseName" column="warehouse_name"/>
+        <result property="customerName" column="customer_name"/>
+    </resultMap>
+
+    <!--出库单查询公共片段: 联表带出仓库名称与客户名称
+        出库只有客户一种往来对象, 直接左联 customer; 调拨/报废/其他出库 customer_id 为 NULL,
+        customer_name 为 null, 前端显示 '-' -->
+    <sql id="selectStockOutVo">
+        select so.stock_out_id, so.stock_out_no, so.out_type, so.customer_id, so.warehouse_id, so.total_qty, so.status,
+               so.create_by, so.create_time, so.remark,
+               w.warehouse_name,
+               c.customer_name
+        from stock_out so
+                 left join warehouse w on so.warehouse_id = w.warehouse_id
+                 left join customer c on c.customer_id = so.customer_id
+    </sql>
+
+    <!--查询出库单列表（带分页；条件: 单号模糊/类型/状态/仓库/创建时间段, beginTime/endTime 格式 yyyy-MM-dd）-->
+    <select id="selectStockOutList" resultMap="StockOutResult">
+        <include refid="selectStockOutVo"/>
+        <where>
+            <if test="stockOut.stockOutNo != null and stockOut.stockOutNo != ''">
+                and so.stock_out_no like concat('%', #{stockOut.stockOutNo} ,'%')
+            </if>
+            <if test="stockOut.outType != null">
+                and so.out_type = #{stockOut.outType}
+            </if>
+            <if test="stockOut.status != null">
+                and so.status = #{stockOut.status}
+            </if>
+            <if test="stockOut.warehouseId != null">
+                and so.warehouse_id = #{stockOut.warehouseId}
+            </if>
+            <!--XML 里 < > 必须转义, 拼接当天 00:00:00 / 23:59:59 实现按日包含边界-->
+            <if test="stockOut.beginTime != null and stockOut.beginTime != ''">
+                and so.create_time &gt;= concat(#{stockOut.beginTime}, ' 00:00:00')
+            </if>
+            <if test="stockOut.endTime != null and stockOut.endTime != ''">
+                and so.create_time &lt;= concat(#{stockOut.endTime}, ' 23:59:59')
+            </if>
+        </where>
+        order by so.stock_out_id desc
+    </select>
+
+    <!--根据出库单ID查询主单（详情接口用, 同款联表）-->
+    <select id="selectStockOutByStockOutId" resultMap="StockOutResult">
+        <include refid="selectStockOutVo"/>
+        where so.stock_out_id = #{stockOutId}
+    </select>
+
+    <!--查询单号前缀下的最大单号（单号生成用: 当天最大流水的完整单号, Service 解析尾号+1）-->
+    <select id="selectStockOutMaxNo" resultType="java.lang.String">
+        select max(stock_out_no) from stock_out where stock_out_no like concat(#{prefix}, '%')
+    </select>
+
+</mapper>

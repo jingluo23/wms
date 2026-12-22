@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jingluo.wms.mapper.wms.StockWarningMapper">
+
+    <resultMap id="StockWarningResult" type="com.jingluo.wms.domain.StockWarning">
+        <result property="goodsId" column="goods_id"/>
+        <result property="goodsCode" column="goods_code"/>
+        <result property="goodsName" column="goods_name"/>
+        <result property="categoryName" column="category_name"/>
+        <result property="spec" column="spec"/>
+        <result property="unit" column="unit"/>
+        <result property="minStock" column="min_stock"/>
+        <result property="maxStock" column="max_stock"/>
+        <result property="totalQty" column="total_qty"/>
+        <result property="warningType" column="warning_type"/>
+        <result property="diffQty" column="diff_qty"/>
+    </resultMap>
+
+    <!--多条件分页查询库存预警列表-->
+    <select id="selectWarningList" resultMap="StockWarningResult">
+        select g.goods_id, g.goods_code, g.goods_name, c.category_name, g.spec, g.unit,
+               g.min_stock, g.max_stock,
+               ifnull(v.total_qty, 0) as total_qty,
+               case when g.min_stock is not null and ifnull(v.total_qty, 0) &lt; g.min_stock
+                        then 1 else 2 end as warning_type,
+               case when g.min_stock is not null and ifnull(v.total_qty, 0) &lt; g.min_stock
+                        then g.min_stock - ifnull(v.total_qty, 0)
+                        else ifnull(v.total_qty, 0) - g.max_stock end as diff_qty
+        from goods g
+        left join goods_category c on g.category_id = c.category_id
+        left join (select goods_id, sum(qty) as total_qty from inventory group by goods_id) v
+            on v.goods_id = g.goods_id
+        <where>
+            <if test="query.goodsKeyword != null and query.goodsKeyword != ''">
+                and (g .goods_code like concat('%', #{query.goodsKeyword} ,'%')
+                     or g.goods_name like concat('%', #{query.goodsKeyword} ,'%'))
+            </if>
+            <!--预警类型过滤=低库存: 与 warning_type 判定同分支-->
+            <if test="query.warningType != null and query.warningType == 1">
+                and g.min_stock is not null and ifnull(v.total_qty, 0) &lt; g.min_stock
+            </if>
+        </where>
+        order by diff_qty desc
+    </select>
+
+
+</mapper>

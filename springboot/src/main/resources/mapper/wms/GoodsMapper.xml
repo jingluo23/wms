@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jingluo.wms.mapper.wms.GoodsMapper">
+
+    <resultMap id="GoodsResult" type="com.jingluo.wms.domain.Goods">
+        <id property="goodsId" column="goods_id"/>
+        <result property="goodsCode" column="goods_code"/>
+        <result property="goodsName" column="goods_name"/>
+        <result property="categoryId" column="category_id"/>
+        <result property="categoryName" column="category_name"/>
+        <result property="spec" column="spec"/>
+        <result property="unit" column="unit"/>
+        <result property="minStock" column="min_stock"/>
+        <result property="maxStock" column="max_stock"/>
+        <result property="createTime" column="create_time"/>
+        <result property="remark" column="remark"/>
+    </resultMap>
+
+    <!--分页查询商品列表-->
+    <select id="selectGoodsList" resultMap="GoodsResult">
+        select g.goods_id, g.goods_code, g.goods_name, g.category_id, c.category_name,
+        g.spec, g.unit, g.min_stock, g.max_stock, g.create_time, g.remark
+        from goods g
+        left join goods_category c on g.category_id = c.category_id
+        <where>
+            <if test="goods.goodsCode != null and goods.goodsCode != ''">
+                and g.goods_code like concat('%', #{goods.goodsCode} ,'%')
+            </if>
+            <if test="goods.goodsName != null and goods.goodsName != ''">
+                and g.goods_name like concat('%', #{goods.goodsName} ,'%')
+            </if>
+            <!--
+                分类条件用 in: Service层已经把"选中分类+它的子分类"的ID全部放进 categoryIds集合中
+            -->
+            <if test="goods.categoryIds != null and goods.categoryIds.size() > 0">
+                and g.category_id in
+                <foreach collection="goods.categoryIds" item="categoryId" open="(" separator="," close=")">
+                    #{categoryId}
+                </foreach>
+            </if>
+        </where>
+        order by g.goods_id desc
+    </select>
+
+
+</mapper>

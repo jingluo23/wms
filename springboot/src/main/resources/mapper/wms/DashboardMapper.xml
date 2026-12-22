@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jingluo.wms.mapper.wms.DashboardMapper">
+
+    <resultMap id="DashboardStatsResult" type="com.jingluo.wms.domain.DashboardStats">
+        <result property="totalQty" column="total_qty"/>
+        <result property="skuCount" column="sku_count"/>
+        <result property="locationCount" column="location_count"/>
+        <result property="todayInCount" column="today_in_count"/>
+        <result property="todayInQty" column="today_in_qty"/>
+        <result property="monthInCount" column="month_in_count"/>
+        <result property="monthInQty" column="month_in_qty"/>
+        <result property="todayOutCount" column="today_out_count"/>
+        <result property="todayOutQty" column="today_out_qty"/>
+        <result property="monthOutCount" column="month_out_count"/>
+        <result property="monthOutQty" column="month_out_qty"/>
+        <result property="pendingInCount" column="pending_in_count"/>
+        <result property="pendingOutCount" column="pending_out_count"/>
+        <result property="pendingAdjustCount" column="pending_adjust_count"/>
+        <result property="checkingCount" column="checking_count"/>
+    </resultMap>
+
+    <!--出入库趋势结果映射-->
+    <resultMap id="DashboardTrendResult" type="com.jingluo.wms.domain.DashboardTrend">
+        <result property="date" column="date"/>
+        <result property="inQty" column="in_qty"/>
+        <result property="inCount" column="in_count"/>
+        <result property="outQty" column="out_qty"/>
+        <result property="outCount" column="out_count"/>
+    </resultMap>
+
+    <!--库存概况: 在库总数量 / 有库存SKU数 / 有存货库位数(仅统计 qty>0)-->
+    <select id="selectInventoryStats" resultMap="DashboardStatsResult">
+        select
+            ifnull(sum(qty), 0) as total_qty,
+            count(distinct goods_id) as sku_count,
+            count(distinct location_id) as location_count
+        from
+            inventory
+        where
+            qty &gt; 0
+    </select>
+
+    <!--入库概况: 今日/本月已入库单量与数量 + 待审核单量(按 create_time 口径近似)-->
+    <select id="selectStockInStats" resultMap="DashboardStatsResult">
+        select
+            ifnull(sum(case when status = 3 and date(create_time) = curdate() then 1 else 0 end), 0) as today_in_count,
+            ifnull(sum(case when status = 3 and date(create_time) = curdate() then total_qty else 0 end), 0) as today_in_qty,
+            ifnull(sum(case when status = 3 and date_format(create_time, '%Y-%m') = date_format(now(), '%Y-%m') then 1 else 0 end), 0) as month_in_count,
+            ifnull(sum(case when status = 3 and date_format(create_time, '%Y-%m') = date_format(now(), '%Y-%m') then total_qty else 0 end), 0) as month_in_qty,
+            ifnull(sum(case when status = 1 then 1 else 0 end), 0) as pending_in_count total_qty else 0 end), 0) as month_in_qty,
+            ifnull(sum(case when status = 1 then 1 else 0 end), 0) as pending_in_count
+        from
+            stock_in
+    </select>
+
+    <!--出库概况(已出库 status=3, 口径同入库)-->
+    <select id="selectStockOutStats" resultMap="DashboardStatsResult">
+        select
+            ifnull(sum(case when status = 3 and date(create_time) = curdate() then 1 else 0 end), 0) as today_out_count,
+            ifnull(sum(case when status = 3 and date(create_time) = curdate() then total_qty else 0 end), 0) as today_out_qty,
+            ifnull(sum(case when status = 3 and date_format(create_time, '%Y-%m') = date_format(now(), '%Y-%m') then 1 else 0 end), 0) as month_out_count,
+            ifnull(sum(case when status = 3 and date_format(create_time, '%Y-%m') = date_format(now(), '%Y-%m') then total_qty else 0 end), 0) as month_out_qty,
+            ifnull(sum(case when status = 1 then 1 else 0 end), 0) as pending_out_count
+        from
+            stock_out
+    </select>
+
+    <!--其他待办: 待审核调整单数 + 进行中盘点单数-->
+    <select id="selectTodoStats" resultMap="DashboardStatsResult">
+        select
+            (select count(*) from stock_adjust where status = 1) as pending_adjust_count,
+            (select count(*) from stock_check where status in (0, 1, 2)) as checking_count
+    </select>
+
+    <!--出入库趋势-->
+    <select id="selectTrendList" resultMap="DashboardTrendResult">
+        with recursive days as (
+                     select date(#{startDate}) as date
+                     union all
+                     select d.date + interval 1 day from days d where d.date &lt; curdate()
+                     ),
+            in_stats as (select date(create_time) as date, count(*) as in_count, sum(total_qty) as in_qty
+                         from stock_in
+                         where status = 3
+                           and create_time &gt;= #{startDate}
+                         group by date(create_time)),
+            out_stats as (select date(create_time) as date, count(*) as out_count, sum(total_qty) as out_qty
+                          from stock_out
+                          where status = 3
+                            and create_time &gt;= #{startDate}
+                          group by date(create_time))
+        select date_format(d.date, '%Y-%m-%d') as date,
+               ifnull(i.in_qty, 0)             as in_qty,
+               ifnull(i.in_count, 0)           as in_count,
+               ifnull(o.out_qty, 0)            as out_qty,
+               ifnull(o.out_count, 0)          as out_count
+        from days d
+                 left join in_stats i on i.date = d.date
+                 left join out_stats o on o.date = d.date
+    </select>
+
+</mapper>

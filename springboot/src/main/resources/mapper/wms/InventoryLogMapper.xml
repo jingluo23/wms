@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jingluo.wms.mapper.wms.InventoryLogMapper">
+
+    <resultMap id="InventoryLogResult" type="com.jingluo.wms.domain.InventoryLog">
+        <id property="logId" column="log_id"/>
+        <result property="bizType" column="biz_type"/>
+        <result property="bizNo" column="biz_no"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="locationId" column="location_id"/>
+        <result property="goodsId" column="goods_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="beforeQty" column="before_qty"/>
+        <result property="changeQty" column="change_qty"/>
+        <result property="afterQty" column="after_qty"/>
+        <result property="createTime" column="create_time"/>
+        <!--联表带出的展示字段-->
+        <result property="warehouseName" column="warehouse_name"/>
+        <result property="locationCode" column="location_code"/>
+        <result property="goodsCode" column="goods_code"/>
+        <result property="goodsName" column="goods_name"/>
+        <result property="spec" column="spec"/>
+        <result property="unit" column="unit"/>
+    </resultMap>
+
+    <!--分页查询某商品的库存流水(联表带出仓库名称与库位编码, 商品列表「库存」弹窗穿透查询用)-->
+    <select id="selectLogListByGoodsId" resultMap="InventoryLogResult">
+        select g.log_id, g.biz_type, g.biz_no, g.warehouse_id, g.location_id, g.goods_id, g.batch_no,
+               g.before_qty, g.change_qty, g.after_qty, g.create_time,
+               w.warehouse_name, l.location_code
+        from inventory_log g
+                 left join warehouse w on g.warehouse_id = w.warehouse_id
+                 left join location l on g.location_id = l.location_id
+        where goods_id = #{goodsId}
+        order by g.log_id desc
+    </select>
+
+    <!--多条件分页查询库存流水-->
+    <select id="selectLogList" resultMap="InventoryLogResult">
+        select g.log_id, g.biz_type, g.biz_no, g.warehouse_id, g.location_id, g.goods_id, g.batch_no,
+               g.before_qty, g.change_qty, g.after_qty, g.create_time,
+               w.warehouse_name, l.location_code,
+               gs.goods_code, gs.goods_name, gs.spec, gs.unit
+        from inventory_log g
+            left join goods gs on g.goods_id = gs.goods_id
+            left join warehouse w on g.warehouse_id = w.warehouse_id
+            left join location l on g.location_id = l.location_id
+        <where>
+            <if test="inventoryLog.bizType != null">
+                and g.biz_type = #{inventoryLog.bizType}
+            </if>
+            <if test="inventoryLog.bizNo != null and inventoryLog.bizNo != ''">
+                and g.biz_no like concat('%', #{inventoryLog.bizNo}, '%')
+            </if>
+            <if test="inventoryLog.warehouseId != null">
+                and g.warehouse_id = #{inventoryLog.warehouseId}
+            </if>
+            <!--商品ID精确条件: 实时库存列表「流水」按钮穿透查询用, 与商品关键词不冲突-->
+            <if test="inventoryLog.goodsId != null">
+                and g.goods_id = #{inventoryLog.goodsId}
+            </if>
+            <if test="inventoryLog.goodsKeyword != null and inventoryLog.goodsKeyword != ''">
+                and (gs.goods_code like concat('%', #{inventoryLog.goodsKeyword}, '%')
+                or gs.goods_name like concat('%', #{inventoryLog.goodsKeyword}, '%'))
+            </if>
+            <if test="inventoryLog.locationCode != null and inventoryLog.locationCode != ''">
+                and l.location_code like concat('%', #{inventoryLog.locationCode}, '%')
+            </if>
+            <!--XML 里 < > 必须转义, 拼接当天 00:00:00 / 23:59:59 实现按日包含边界-->
+            <if test="inventoryLog.beginTime != null and inventoryLog.beginTime != ''">
+                and g.create_time &gt;= concat(#{inventoryLog.beginTime}, ' 00:00:00')
+            </if>
+            <if test="inventoryLog.endTime != null and inventoryLog.endTime != ''">
+                and g.create_time &lt;= concat(#{inventoryLog.endTime}, ' 23:59:59')
+            </if>
+        </where>
+        order by g.log_id desc
+    </select>
+
+</mapper>

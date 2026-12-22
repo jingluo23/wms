@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jingluo.wms.mapper.wms.CustomerMapper">
+
+    <resultMap id="CustomerResult" type="com.jingluo.wms.domain.Customer">
+        <id property="customerId" column="customer_id"/>
+        <result property="customerName" column="customer_name"/>
+        <result property="contact" column="contact"/>
+        <result property="phone" column="phone"/>
+        <result property="address" column="address"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="remark" column="remark"/>
+    </resultMap>
+
+    <!--分页查询客户列表-->
+    <select id="selectCustomerList" resultMap="CustomerResult">
+        select
+            customer_id,
+            customer_name,
+            contact,
+            phone,
+            address,
+            create_by,
+            create_time,
+            remark
+        from
+            customer
+        <where>
+            <if test="customer.customerName != null and customer.customerName != ''">
+                and customer_name like concat('%', #{customer.customerName} ,'%')
+            </if>
+            <if test="customer.contact != null and customer.contact != ''">
+                and contact like concat('%', #{customer.contact} ,'%')
+            </if>
+            <if test="customer.phone != null and customer.phone != ''">
+                and phone like concat('%', #{customer.phone} ,'%')
+            </if>
+        </where>
+        order by
+            customer_id desc
+    </select>
+
+</mapper>

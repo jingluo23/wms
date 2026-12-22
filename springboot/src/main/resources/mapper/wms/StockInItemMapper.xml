@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jingluo.wms.mapper.wms.StockInItemMapper">
+
+    <resultMap id="StockInItemResult" type="com.jingluo.wms.domain.StockInItem">
+        <id property="itemId" column="item_id"/>
+        <result property="stockInId" column="stock_in_id"/>
+        <result property="goodsId" column="goods_id"/>
+        <result property="qty" column="qty"/>
+        <result property="price" column="price"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="productionDate" column="production_date"/>
+        <result property="expireDate" column="expire_date"/>
+        <result property="locationId" column="location_id"/>
+        <!--联表带出的展示字段(商品编码/名称/规格/单位与库位编码)-->
+        <result property="goodsCode" column="goods_code"/>
+        <result property="goodsName" column="goods_name"/>
+        <result property="spec" column="spec"/>
+        <result property="unit" column="unit"/>
+        <result property="locationCode" column="location_code"/>
+    </resultMap>
+
+    <!--查询某张入库单的全部明细(联表带出商品编码/名称/规格/单位与库位编码)-->
+    <select id="selectItemsByStockInId" resultType="com.jingluo.wms.domain.StockInItem">
+        select i.item_id, i.stock_in_id, i.goods_id, i.qty, i.price, i.batch_no, i.production_date,
+               i.expire_date, i.location_id,
+               g.goods_code, g.goods_name, g.spec, g.unit, l.location_code
+        from stock_in_item i
+            left join goods g on i.goods_id = g.goods_id
+            left join location l on i.location_id = l.location_id
+        order by i.item_id asc
+    </select>
+
+    <!--删除某张入库单的全部明细(修改入库单时先删后插)-->
+    <delete id="deleteByStockInId">
+        delete from stock_in_item where stock_in_id = #{stockInId}
+    </delete>
+
+</mapper>

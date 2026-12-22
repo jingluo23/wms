@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jingluo.wms.mapper.wms.WarehouseMapper">
+
+    <resultMap id="WarehouseResult" type="com.jingluo.wms.domain.Warehouse">
+        <id property="warehouseId" column="warehouse_id"/>
+        <result property="warehouseCode" column="warehouse_code"/>
+        <result property="warehouseName" column="warehouse_name"/>
+        <result property="address" column="address"/>
+        <result property="createTime" column="create_time"/>
+        <result property="remark" column="remark"/>
+    </resultMap>
+
+    <!--查询仓库列表（带分页；按编码正序, 与左侧三级树的展示顺序保持一致）-->
+    <select id="selectWarehouseList" resultMap="WarehouseResult">
+        select warehouse_id, warehouse_code, warehouse_name, address, create_time, remark
+        from warehouse
+        <where>
+            <if test="warehouse.warehouseCode != null and warehouse.warehouseCode != ''">
+                and warehouse_code like concat('%', #{warehouse.warehouseCode} ,'%')
+            </if>
+            <if test="warehouse.warehouseName != null and warehouse.warehouseName != ''">
+                and warehouse_name like concat('%', #{warehouse.warehouseName} ,'%')
+            </if>
+        </where>
+        order by warehouse_code asc
+    </select>
+
+</mapper>

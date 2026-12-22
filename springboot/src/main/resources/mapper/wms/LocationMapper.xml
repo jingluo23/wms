@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jingluo.wms.mapper.wms.LocationMapper">
+
+    <resultMap id="LocationResult" type="com.jingluo.wms.domain.Location">
+        <id property="locationId" column="location_id"/>
+        <result property="areaId" column="area_id"/>
+        <result property="locationCode" column="location_code"/>
+        <result property="locationType" column="location_type"/>
+        <result property="createTime" column="create_time"/>
+        <result property="remark" column="remark"/>
+        <!--联表带出的展示字段(warehouseId 供编辑库位时回显级联下拉)-->
+        <result property="warehouseId" column="wh_id"/>
+        <result property="areaName" column="area_name"/>
+        <result property="warehouseName" column="warehouse_name"/>
+    </resultMap>
+
+    <!--查询库位列表（带分页；联表带出所属库区/仓库名称, 按所属库区+库位编码正序）-->
+    <select id="selectLocationList" resultMap="LocationResult">
+        select l.location_id, l.area_id, l.location_code, l.location_type, l.create_time, l.remark,
+        a.area_name, w.warehouse_id as wh_id, w.warehouse_name
+        from location l
+        left join area a on l.area_id = a.area_id
+        left join warehouse w on a.warehouse_id = w.warehouse_id
+        <where>
+            <if test="location.areaId != null">
+                and l.area_id = #{location.areaId}
+            </if>
+            <!--按所属仓库过滤(warehouseId 是 Location 的 exist=false 镜像字段, 入库录单时按主单仓库筛库位用; 不传则不过滤)-->
+            <if test="location.warehouseId != null">
+                and w.warehouse_id = #{location.warehouseId}
+            </if>
+            <if test="location.locationCode != null and location.locationCode != ''">
+                and l.location_code like concat('%', #{location.locationCode} ,'%')
+            </if>
+            <if test="location.locationType != null">
+                and l.location_type = #{location.locationType}
+            </if>
+        </where>
+        order by l.area_id asc, l.location_code asc
+    </select>
+
+</mapper>

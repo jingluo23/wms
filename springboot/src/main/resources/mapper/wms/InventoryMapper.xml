@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jingluo.wms.mapper.wms.InventoryMapper">
+
+    <resultMap id="InventoryResult" type="com.jingluo.wms.domain.Inventory">
+        <id property="inventoryId" column="inventory_id"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="locationId" column="location_id"/>
+        <result property="goodsId" column="goods_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="qty" column="qty"/>
+        <result property="frozenQty" column="frozen_qty"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <!--联表带出的展示字段-->
+        <result property="warehouseName" column="warehouse_name"/>
+        <result property="locationCode" column="location_code"/>
+        <result property="availableQty" column="available_qty"/>
+        <result property="goodsCode" column="goods_code"/>
+        <result property="goodsName" column="goods_name"/>
+        <result property="spec" column="spec"/>
+        <result property="unit" column="unit"/>
+    </resultMap>
+
+    <!--商品维度汇总结果: 只映射商品ID和两个汇总值字段-->
+    <resultMap id="InventorySumResult" type="com.jingluo.wms.domain.Inventory">
+        <result property="goodsId" column="goods_id"/>
+        <result property="totalQty" column="total_qty"/>
+        <result property="availableQty" column="available_qty"/>
+    </resultMap>
+
+    <!--按商品维度汇总库存(商品管理列表填充"当前库存/可用库存"列用)-->
+    <select id="selectInventorySumByGoodsIds" resultMap="InventorySumResult">
+        select goods_id, sum(qty) as total_qty, sum(qty - frozen_qty) as available_qty
+        from inventory
+        where goods_id in
+        <foreach collection="goodsIds" item="goodsId" open="(" separator="," close=")">
+            #{goodsId}
+        </foreach>
+        group by goods_id
+    </select>
+
+    <!--查询某商品在各仓库/库位/批次的库存分布明细(联表带出仓库名称与库位编码)-->
+    <select id="selectInventoryListByGoodsId" resultMap="InventoryResult">
+        select v.inventory_id, v.warehouse_id, v.location_id, v.goods_id, v.batch_no, v.qty, v.frozen_qty,
+               v.create_time, v.update_time,
+               w.warehouse_name, l.location_code
+        from inventory v
+            left join warehouse w on v.warehouse_id = w.warehouse_id
+            left join location l on v.location_id = l.location_id
+        where v.goods_id = #{goodsId}
+        order by v.inventory_id asc
+    </select>
+
+    <!--多条件分页查询库存列表-->
+    <select id="selectInventoryList" resultMap="InventoryResult">
+        select v.inventory_id, v.warehouse_id, v.location_id, v.goods_id, v.batch_no, v.qty, v.frozen_qty,
+               v.create_time, v.update_time,
+               v.qty - v.frozen_qty as available_qty,
+               w.warehouse_name, l.location_code,
+               g.goods_code, g.goods_name, g.spec, g.unit
+        from inventory v
+                 left join goods g on v.goods_id = g.goods_id
+                 left join warehouse w on v.warehouse_id = w.warehouse_id
+                 left join location l on v.location_id = l.location_id
+        <where>
+            <if test="inventory.locationId != null">
+                and v.location_id = #{inventory.locationId}
+            </if>
+            <if test="inventory.areaId != null">
+                and l.area_id = #{inventory.areaId}
+            </if>
+            <if test="inventory.warehouseId != null">
+                and v.warehouse_id = #{inventory.warehouseId}
+            </if>
+            <if test="inventory.locationCode != null and inventory.locationCode != ''">
+                and l.location_code like concat('%', #{inventory.locationCode}, '%')
+            </if>
+            <if test="inventory.batchNo != null and inventory.batchNo != ''">
+                and v.batch_no like concat('%', #{inventory.batchNo}, '%')
+            </if>
+            <!--商品关键词: 编码或名称任一匹配即命中-->
+            <if test="inventory.goodsKeyword != null and inventory.goodsKeyword != ''">
+                and (g.goods_code like concat('%', #{inventory.goodsKeyword}, '%')
+                or g.goods_name like concat('%', #{inventory.goodsKeyword}, '%'))
+            </if>
+        </where>
+        order by v.update_time desc, v.inventory_id desc
+    </select>
+
+</mapper>
